@@ -65,9 +65,12 @@ jobs:
 
       - name: Resolve base image version
         id: base_image
+        env:
+          UPSTREAM_VERSION: ${{ steps.version.outputs.base }}
         run: |
           python3 scripts/release_24six.py base-image-version \
             --release-workflow .github/workflows/release.yml \
+            --upstream-version "$UPSTREAM_VERSION" \
             --github-output "$GITHUB_OUTPUT"
 
       - name: Write release notes

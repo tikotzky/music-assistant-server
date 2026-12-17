@@ -29,7 +29,7 @@ FORK_VERSION_PATTERN = re.compile(
     rf"^(?P<base>\d+\.\d+\.\d+)-{FORK_LABEL}\.(?P<number>[1-9]\d*)$",
 )
 BASE_IMAGE_PATTERN = re.compile(
-    r'^\s*BASE_IMAGE_VERSION_STABLE:\s*"(?P<version>[^"]+)"\s*$',
+    r'^\s*(?P<pin>BASE_IMAGE_VERSION_\w+):\s*"(?P<version>[^"]+)"\s*$',
     re.MULTILINE,
 )
 
@@ -210,16 +210,20 @@ def next_number(tags: Iterable[str], base: str) -> int:
     return max(numbers, default=0) + 1
 
 
-def base_image_version(release_workflow: Path) -> str:
+def base_image_version(release_workflow: Path, upstream_version: str) -> str:
     """
-    Read the stable base image version from upstream's release workflow.
+    Read the base image version of an upstream stable release from its release workflow.
 
     :param release_workflow: Path to upstream's ``release.yml``.
+    :param upstream_version: Upstream stable version the fork is based on, e.g. ``2.11.0``.
     """
-    match = BASE_IMAGE_PATTERN.search(release_workflow.read_text(encoding="utf-8"))
-    if match is None:
-        raise ForkReleaseError(f"No BASE_IMAGE_VERSION_STABLE found in {release_workflow}")
-    return match["version"]
+    # upstream ships an X.Y.0 from its release candidate and only raises the stable pin after it
+    is_minor_release = _version_tuple(upstream_version)[-1] == 0
+    pin = "BASE_IMAGE_VERSION_RC" if is_minor_release else "BASE_IMAGE_VERSION_STABLE"
+    for match in BASE_IMAGE_PATTERN.finditer(release_workflow.read_text(encoding="utf-8")):
+        if match["pin"] == pin:
+            return match["version"]
+    raise ForkReleaseError(f"No {pin} found in {release_workflow}")
 
 
 def release_notes(
@@ -283,7 +287,9 @@ def _dispatch(args: argparse.Namespace) -> dict[str, str]:
             "behind": "true" if status.behind else "false",
         }
     if args.command == "base-image-version":
-        return {"base_image_version": base_image_version(args.release_workflow)}
+        return {
+            "base_image_version": base_image_version(args.release_workflow, args.upstream_version)
+        }
     version = ForkVersion.parse(args.version)
     notes = release_notes(
         version,
@@ -337,6 +343,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     image_parser = subparsers.add_parser("base-image-version")
     image_parser.add_argument("--release-workflow", type=Path, required=True)
+    image_parser.add_argument("--upstream-version", required=True)
     _add_common_arguments(image_parser)
 
     notes_parser = subparsers.add_parser("release-notes")

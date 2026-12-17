@@ -196,19 +196,31 @@ def test_commit_subjects_lists_the_fork_commits_oldest_first(
     ]
 
 
-def test_base_image_version_reads_upstream_release_workflow(tmp_path: Path) -> None:
-    """The stable base image version follows whatever upstream's workflow pins."""
+@pytest.mark.parametrize(
+    ("upstream_version", "expected"),
+    [("2.10.16", "1.6.3"), ("2.11.0", "1.7.4"), ("2.11.10", "1.6.3")],
+)
+def test_base_image_version_follows_upstream_pins(
+    tmp_path: Path, upstream_version: str, expected: str
+) -> None:
+    """A patch release uses upstream's stable pin, an X.Y.0 the one of its release candidate."""
     workflow = tmp_path / "release.yml"
     workflow.write_text(
-        'env:\n  BASE_IMAGE_VERSION_STABLE: "1.6.3"\n  BASE_IMAGE_VERSION_BETA: "1.7.0"\n',
+        'env:\n  BASE_IMAGE_VERSION_STABLE: "1.6.3"\n  BASE_IMAGE_VERSION_RC: "1.7.4"\n',
         encoding="utf-8",
     )
 
-    assert base_image_version(workflow) == "1.6.3"
+    assert base_image_version(workflow, upstream_version) == expected
 
+
+@pytest.mark.parametrize("upstream_version", ["2.10.16", "2.11.0"])
+def test_base_image_version_requires_the_pin(tmp_path: Path, upstream_version: str) -> None:
+    """A workflow without the needed pin fails the release."""
+    workflow = tmp_path / "release.yml"
     workflow.write_text("env:\n  OTHER: 1\n", encoding="utf-8")
+
     with pytest.raises(ForkReleaseError):
-        base_image_version(workflow)
+        base_image_version(workflow, upstream_version)
 
 
 def test_release_notes_link_upstream_and_list_changes() -> None:
