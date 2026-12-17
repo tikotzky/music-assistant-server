@@ -517,10 +517,7 @@ class TwentyFourSixProvider(MusicProvider):
             )
             endpoint = f"content/{item_id}/play"
             params = {"format": await self._preferred_audio_format(content_type, item_id)}
-        # playback must not queue behind library/browse traffic: resolve the play URL
-        # without the request throttle (the retries on transient errors still apply)
-        async with self.api.throttler.bypass():
-            stream_url = await self.api.api_get_stream_url(endpoint, params)
+        stream_url = await self.api.api_get_stream_url(endpoint, params)
         is_hls = urlparse(stream_url).path.endswith(".m3u8")
         details = StreamDetails(
             provider=self.instance_id,
