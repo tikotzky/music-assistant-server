@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
 from music_assistant_models.enums import AlbumType, ImageType, MediaType
-from music_assistant_models.media_items import ItemMapping
+from music_assistant_models.media_items import ItemMapping, MediaItem
 
 from music_assistant.providers.twentyfour_six.parsers import (
     get_audio_format,
@@ -248,6 +249,21 @@ def test_parse_radio(provider: TwentyFourSixProvider) -> None:
     assert radio.metadata.description == "Always on"
     assert radio.metadata.images is not None
     assert radio.metadata.images[0].path == "https://img.example.com/radio.jpg"
+
+
+def test_unfavorited_items_are_not_disliked(provider: TwentyFourSixProvider) -> None:
+    """24six has no dislikes, so an item that is not a favorite carries no opinion."""
+    parsers: list[tuple[Callable[..., MediaItem], dict[str, Any]]] = [
+        (parse_artist, ARTIST_OBJ),
+        (parse_album, ALBUM_OBJ),
+        (parse_track, TRACK_OBJ),
+        (parse_playlist, PLAYLIST_OBJ),
+        (parse_podcast, PODCAST_OBJ),
+        (parse_podcast_episode, EPISODE_OBJ),
+    ]
+    for parse, data in parsers:
+        assert parse(provider, {**data, "is_favorite": True}).favorite is True
+        assert parse(provider, {**data, "is_favorite": False}).favorite is None
 
 
 def test_parse_release_date_formats() -> None:

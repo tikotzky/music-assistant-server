@@ -50,7 +50,7 @@ def parse_artist(provider: TwentyFourSixProvider, data: dict[str, Any]) -> Artis
         artist.metadata.images = UniqueList([_image(provider, img)])
     if bio := data.get("bio"):
         artist.metadata.description = str(bio)
-    artist.favorite = bool(data.get("is_favorite"))
+    artist.favorite = True if data.get("is_favorite") else None
     return artist
 
 
@@ -89,7 +89,7 @@ def parse_album(provider: TwentyFourSixProvider, data: dict[str, Any]) -> Album:
     contents = data.get("contents")
     if album.album_type == AlbumType.UNKNOWN and isinstance(contents, list) and len(contents) == 1:
         album.album_type = AlbumType.SINGLE
-    album.favorite = bool(data.get("is_favorite"))
+    album.favorite = True if data.get("is_favorite") else None
     return album
 
 
@@ -141,7 +141,7 @@ def parse_track(
     if lrc_lyrics := _lrc_lyrics(data.get("lyrics_sync")):
         track.metadata.lrc_lyrics = lrc_lyrics
 
-    track.favorite = bool(data.get("is_favorite"))
+    track.favorite = True if data.get("is_favorite") else None
     return track
 
 
@@ -169,7 +169,7 @@ def parse_playlist(provider: TwentyFourSixProvider, data: dict[str, Any]) -> Pla
     if description := data.get("description"):
         playlist.metadata.description = str(description)
 
-    playlist.favorite = bool(data.get("is_favorite"))
+    playlist.favorite = True if data.get("is_favorite") else None
     return playlist
 
 
@@ -202,7 +202,7 @@ def parse_podcast(provider: TwentyFourSixProvider, data: dict[str, Any]) -> Podc
         podcast.metadata.description = str(description)
     if genres := _category_names(data):
         podcast.metadata.genres = genres
-    podcast.favorite = bool(data.get("is_favorite"))
+    podcast.favorite = True if data.get("is_favorite") else None
     return podcast
 
 
@@ -248,7 +248,7 @@ def parse_podcast_episode(
         episode.metadata.description = str(description)
     if release_date := parse_release_date(data, created_fallback=True):
         episode.metadata.release_date = release_date
-    episode.favorite = bool(data.get("is_favorite"))
+    episode.favorite = True if data.get("is_favorite") else None
     return episode
 
 

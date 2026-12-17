@@ -428,6 +428,8 @@ async def test_library_endpoints_per_media_type(provider: TwentyFourSixProvider)
     assert await provider.library_remove("11", MediaType.ARTIST) is False
     await provider.set_favorite("11", MediaType.ARTIST, False)
     _api_delete(provider).assert_awaited_with("music/artist/11/favorite")
+    await provider.set_favorite("12", MediaType.ARTIST, None)
+    _api_delete(provider).assert_awaited_with("music/artist/12/favorite")
 
 
 async def test_playlist_removal_depends_on_ownership(provider: TwentyFourSixProvider) -> None:

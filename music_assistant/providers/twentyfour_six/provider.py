@@ -410,13 +410,17 @@ class TwentyFourSixProvider(MusicProvider):
         await self.api.api_delete(endpoint)
         return True
 
-    async def set_favorite(self, prov_item_id: str, media_type: MediaType, favorite: bool) -> None:
+    async def set_favorite(
+        self, prov_item_id: str, media_type: MediaType, favorite: bool | None
+    ) -> None:
         """
         Set the favorite status for an item on 24six.
 
+        24six only knows favorite or not, so both a dislike and an unset remove the favorite.
+
         :param prov_item_id: The provider item id.
         :param media_type: The media type of the item.
-        :param favorite: Whether to add or remove the favorite.
+        :param favorite: True to add the favorite, False or None to remove it.
         """
         content_type, entity = self._entity_for(media_type)
         if not entity or media_type == MediaType.PLAYLIST:
