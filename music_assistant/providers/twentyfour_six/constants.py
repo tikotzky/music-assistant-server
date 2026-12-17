@@ -34,7 +34,7 @@ HLS_AUDIO_FORMAT: Final[str] = "m3u8"
 
 # Setup data keys (collected by the setup flow, stored encrypted where secret)
 CONF_EMAIL: Final[str] = "twentyfour_six_email"
-CONF_PASSWORD: Final[str] = "twentyfour_six_password"
+CONF_PASSWORD: Final[str] = "twentyfour_six_password"  # noqa: S105 - config key
 CONF_PROFILE_ID: Final[str] = "twentyfour_six_profile_id"
 CONF_PROFILE_PIN: Final[str] = "twentyfour_six_profile_pin"
 CONF_SESSION_DATA: Final[str] = "twentyfour_six_session_data"
