@@ -2,7 +2,7 @@
 # Move the 24six fork to the latest upstream stable release and publish it.
 #
 # The fork's stable branch is upstream stable with the 24six commits rebased on top. This
-# script fetches upstream, rebases the fork branch onto upstream stable, runs the provider and
+# script fetches upstream, rebases the fork branch onto its newest stable tag, runs the provider and
 # release-script checks, force-pushes the fork's stable branch and then dispatches the
 # "24six Release" workflow, which builds the image, creates the GitHub release and bumps the
 # Home Assistant add-on. Finally it verifies that all three exist. The daily workflow in
@@ -34,7 +34,6 @@ ADDON_REPOSITORY=${ADDON_REPOSITORY:-tikotzky/music-assistant-home-assistant-add
 ADDON_CHECKOUT=${ADDON_CHECKOUT:-../music-assistant-home-assistant-addon}
 RELEASE_WORKFLOW="release-24six.yml"
 IMAGE=ghcr.io/${FORK_REPOSITORY%%/*}/server
-UPSTREAM_STABLE="$UPSTREAM_REMOTE/stable"
 FORK_STABLE="$FORK_REMOTE/stable"
 
 # The uv config pins `exclude-newer`, which makes fresh tool installs fail; the hooks and
@@ -83,26 +82,27 @@ step "Fetching $UPSTREAM_REMOTE and $FORK_REMOTE"
 git fetch --quiet --tags "$UPSTREAM_REMOTE"
 git fetch --quiet "$FORK_REMOTE"
 
-upstream_version=$(git describe --tags --abbrev=0 --match '[0-9]*.[0-9]*.[0-9]*' "$UPSTREAM_STABLE")
-if [[ "$(git rev-parse "$upstream_version^{commit}")" != "$(git rev-parse "$UPSTREAM_STABLE")" ]]; then
-  echo "⚠️ $UPSTREAM_STABLE is ahead of its newest release tag $upstream_version;" \
-    "the release will still be named after $upstream_version." >&2
-fi
+git checkout --quiet "$FORK_BRANCH"
+upstream_status=$(python3 scripts/release_24six.py upstream-status --upstream-tag-namespace refs/tags)
+base_version=$(sed -n 's/^base=//p' <<<"$upstream_status")
+upstream_version=$(sed -n 's/^newest=//p' <<<"$upstream_status")
+old_base=$(git rev-parse "refs/tags/$base_version^{commit}")
+new_base=$(git rev-parse "refs/tags/$upstream_version^{commit}")
 echo "Upstream stable release: $upstream_version"
 
-if git merge-base --is-ancestor "$UPSTREAM_STABLE" "$FORK_BRANCH"; then
-  echo "$FORK_BRANCH already contains $UPSTREAM_STABLE; nothing to rebase."
+if [[ "$base_version" == "$upstream_version" ]]; then
+  echo "$FORK_BRANCH is already based on $upstream_version; nothing to rebase."
 else
-  step "Rebasing $FORK_BRANCH onto $UPSTREAM_STABLE"
-  echo "New upstream commits: $(git rev-list --count "$FORK_BRANCH..$UPSTREAM_STABLE")"
-  if ! git rebase "$UPSTREAM_STABLE" "$FORK_BRANCH"; then
+  step "Rebasing $FORK_BRANCH from $base_version onto $upstream_version"
+  # Only the 24six commits may move. Upstream's stable jumps to another line of history for
+  # every new minor release, so a plain rebase would also replay the old line's own commits.
+  if ! git rebase --onto "$new_base" "$old_base" "$FORK_BRANCH"; then
     echo "❌ The rebase stopped on a conflict. Resolve it, run 'git rebase --continue'" \
       "until it finishes, then re-run this script to check, push and release." >&2
     exit 1
   fi
 fi
-git checkout --quiet "$FORK_BRANCH"
-echo "24six commits on top of upstream: $(git rev-list --count "$UPSTREAM_STABLE..$FORK_BRANCH")"
+echo "24six commits on top of upstream: $(git rev-list --count "$new_base..$FORK_BRANCH")"
 
 # The sync workflow (.github/workflows/sync-upstream-24six.yml) may have rebased and released
 # this same content already; its commits have other ids, so adopt them instead of re-pushing
@@ -130,7 +130,7 @@ if [[ "$skip_checks" == false ]]; then
     --quiet --no-header -p no:cacheprovider
 
   step "Running pre-commit on the files the fork changes"
-  git diff --name-only --diff-filter=d "$UPSTREAM_STABLE..$FORK_BRANCH" |
+  git diff --name-only --diff-filter=d "$new_base..$FORK_BRANCH" |
     xargs pre-commit run --files
 fi
 
